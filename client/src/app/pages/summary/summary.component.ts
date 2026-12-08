@@ -51,7 +51,11 @@ import { MonthlySaleLine, MonthlySummaryReport, MonthlySummaryRow } from '../../
         ({{ wagesBySaleDate ? 'by computer sale date' : 'by paid date' }}).
         Sales with no tax are counted as exempt.
         eBay sales are listed separately because eBay remits the tax; they are not
-        included in Total Sales, tax due, or any other column.
+        included in Total Sales, tax due, Correct Tax, or any other column.
+        Correct Tax is the Knoxville tax included in each other taxable price:
+        7% Tennessee state tax on the selling price, 2.25% local tax on the first
+        $1,600, and 2.75% state single-article tax on the selling price from $1,600
+        to $3,200.
       </p>
 
       @if (loading) {
@@ -112,6 +116,15 @@ import { MonthlySaleLine, MonthlySummaryReport, MonthlySummaryRow } from '../../
             <td mat-footer-cell *matFooterCellDef><strong>{{ report.yearTotals.taxDue | currency }}</strong></td>
           </ng-container>
 
+          <ng-container matColumnDef="correctTax">
+            <th mat-header-cell *matHeaderCellDef>
+              Correct Tax
+              <mat-icon class="hint-icon" matTooltip="Knoxville sales tax included in the price. State 7% on the full selling price, local 2.25% on the first $1,600, and state single-article 2.75% from $1,600 to $3,200. eBay and exempt sales are excluded.">info</mat-icon>
+            </th>
+            <td mat-cell *matCellDef="let m">{{ m.correctTax | currency }}</td>
+            <td mat-footer-cell *matFooterCellDef><strong>{{ report.yearTotals.correctTax | currency }}</strong></td>
+          </ng-container>
+
           <ng-container matColumnDef="partsCost">
             <th mat-header-cell *matHeaderCellDef>Parts Cost</th>
             <td mat-cell *matCellDef="let m">{{ m.partsCost | currency }}</td>
@@ -160,6 +173,7 @@ import { MonthlySaleLine, MonthlySummaryReport, MonthlySummaryRow } from '../../
                         <th>Customer</th>
                         <th>Price</th>
                         <th>Tax</th>
+                        <th>Correct Tax</th>
                         <th>Before Tax</th>
                         <th>Parts</th>
                         <th>Wages</th>
@@ -186,6 +200,15 @@ import { MonthlySaleLine, MonthlySummaryReport, MonthlySummaryRow } from '../../
                               <span class="exempt-tag">exempt</span>
                             } @else {
                               {{ s.tax | currency }}
+                            }
+                          </td>
+                          <td>
+                            @if (s.isEbay) {
+                              <span class="ebay-tag">eBay</span>
+                            } @else if (s.isExempt) {
+                              <span class="exempt-tag">exempt</span>
+                            } @else {
+                              {{ s.correctTax | currency }}
                             }
                           </td>
                           <td>{{ s.beforeTax | currency }}</td>
@@ -338,7 +361,7 @@ export class SummaryComponent implements OnInit {
   report: MonthlySummaryReport | null = null;
   displayRows: MonthlySummaryRow[] = [];
   expanded: MonthlySummaryRow | null = null;
-  displayedColumns = ['month', 'totalSales', 'ebaySales', 'exemptSales', 'totalBeforeTax', 'taxDue', 'partsCost', 'wages', 'profit'];
+  displayedColumns = ['month', 'totalSales', 'ebaySales', 'exemptSales', 'totalBeforeTax', 'taxDue', 'correctTax', 'partsCost', 'wages', 'profit'];
   readonly unpaidJoshShareTooltip =
     'Josh has a share percentage set on this PC, but no wages have been recorded for him yet. The share amount shown is only an estimate.';
 

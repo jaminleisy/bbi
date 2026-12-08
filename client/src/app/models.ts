@@ -285,6 +285,8 @@ export interface MonthlySaleLine {
   customerName?: string | null;
   price: number;
   tax: number;
+  /** Knoxville state + local + single-article tax included in price. 0 for eBay and exempt. */
+  correctTax: number;
   isExempt: boolean;
   isEbay: boolean;
   beforeTax: number;
@@ -309,6 +311,7 @@ export interface MonthlySummaryRow {
   exemptSales: number;
   totalBeforeTax: number;
   taxDue: number;
+  correctTax: number;
   partsCost: number;
   wages: number;
   profit: number;
@@ -322,6 +325,7 @@ export interface MonthlySummaryTotals {
   exemptSales: number;
   totalBeforeTax: number;
   taxDue: number;
+  correctTax: number;
   partsCost: number;
   wages: number;
   profit: number;

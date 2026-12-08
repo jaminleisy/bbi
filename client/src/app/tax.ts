@@ -1,21 +1,33 @@
-/** Sales tax multiplier for tax-inclusive amounts (9.25%). */
-export const TAX_INCLUSIVE_DIVISOR = 1.0925;
-
 /**
- * Tax portion of a tax-inclusive total: amount − amount / 1.0925.
- * Uses integer-cent math (AwayFromZero) to match the server and avoid
- * IEEE-float off-by-a-cent errors from `Math.round((n - n/1.0925)*100)/100`.
+ * Knoxville, Tennessee sales tax included in a tax-inclusive price.
+ * Matches MoneyMath.KnoxvilleTaxFromInclusiveAmount: 7% state on the full
+ * selling price, 2.25% local on the first $1,600, and 2.75% state single-article
+ * tax from $1,600 to $3,200. Each computer or payment is one single article.
  *
- * 1.0925 = 437/400, so pretax = amount×400/437 and tax = amount − pretax.
+ * Uses integer-cent math (AwayFromZero) so the result matches the server.
+ * Brackets, as tax-inclusive totals: $1,748 (selling price $1,600) and
+ * $3,504 (selling price $3,200).
+ *   • through $1,748: pretax = amount × 400/437
+ *   • through $3,504: pretax = (amount + 8) × 400/439
+ *   • above $3,504: pretax = (amount − 80) × 100/107
  */
 export function taxFromInclusiveAmount(amount: number | string | null | undefined): number | null {
   if (amount === null || amount === undefined || amount === '') return null;
   const n = typeof amount === 'string' ? Number(amount) : amount;
   if (Number.isNaN(n)) return null;
 
-  const totalCents = Math.round(n * 100);
-  const pretaxCents = divRoundAwayFromZero(totalCents * 400, 437);
-  return (totalCents - pretaxCents) / 100;
+  const negative = n < 0;
+  const totalCents = Math.round(Math.abs(n) * 100);
+  let pretaxCents: number;
+  if (totalCents <= 174_800) {
+    pretaxCents = divRoundAwayFromZero(totalCents * 400, 437);
+  } else if (totalCents <= 350_400) {
+    pretaxCents = divRoundAwayFromZero((totalCents + 800) * 400, 439);
+  } else {
+    pretaxCents = divRoundAwayFromZero((totalCents - 8_000) * 100, 107);
+  }
+  const taxCents = totalCents - pretaxCents;
+  return (negative ? -taxCents : taxCents) / 100;
 }
 
 /** Integer division rounded to nearest, ties away from zero (matches .NET MidpointRounding.AwayFromZero). */

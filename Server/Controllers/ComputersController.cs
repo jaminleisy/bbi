@@ -703,14 +703,14 @@ public class ComputersController : ControllerBase
 
     /// <summary>
     /// When fully paid: keep exempt (null/0) if no payment carried tax; otherwise
-    /// tax of the net collected total so cents match the inclusive amount.
+    /// Knoxville tax of the net collected total so cents match the inclusive amount.
     /// </summary>
     private static decimal? RollupTaxWhenFullyPaid(IEnumerable<Payment> payments, decimal netPaid)
     {
         var summed = SumPaymentTax(payments);
         if (summed is null || summed == 0)
             return summed;
-        return MoneyMath.TaxFromInclusiveAmount(netPaid);
+        return MoneyMath.KnoxvilleTaxFromInclusiveAmount(netPaid);
     }
 
     [HttpPost("{id:int}/status")]
@@ -777,7 +777,9 @@ public class ComputersController : ControllerBase
         // eBay remits tax; keep those sales at $0 tax even if price is edited.
         computer.Tax = ComputerStatus.IsEbaySold(computer.Status)
             ? 0
-            : MoneyMath.TaxFromInclusiveAmount(computer.Price);
+            : computer.Price is decimal price
+                ? MoneyMath.KnoxvilleTaxFromInclusiveAmount(price)
+                : null;
         await _db.SaveChangesAsync();
         return Ok(new { price = computer.Price, tax = computer.Tax });
     }

@@ -151,6 +151,7 @@ public class ReportsController : ControllerBase
             decimal exemptSales = 0;
             decimal totalBeforeTax = 0;
             decimal taxDue = 0;
+            decimal correctTax = 0;
             decimal partsCost = 0;
             decimal grossProfit = 0;
             var regularSoldCount = 0;
@@ -182,6 +183,11 @@ public class ReportsController : ControllerBase
 
                 var pretax = MoneyMath.Round2(price - tax);
                 var saleProfit = MoneyMath.Round2(pretax - cost - fees);
+                // Statutory Knoxville tax on the same tax-inclusive price. Does not
+                // replace Tax, which stays on the flat 9.25% calculation.
+                var saleCorrectTax = (!isEbay && !isExempt && price != 0)
+                    ? MoneyMath.KnoxvilleTaxFromInclusiveAmount(price)
+                    : 0m;
 
                 wagesLookup.TryGetValue(c.Id, out var ws);
                 var computerWages = (ws ?? [])
@@ -231,6 +237,7 @@ public class ReportsController : ControllerBase
                     else
                         totalBeforeTax += pretax;
                     taxDue += tax;
+                    correctTax += saleCorrectTax;
                     partsCost += cost;
                     grossProfit += saleProfit;
                 }
@@ -244,6 +251,7 @@ public class ReportsController : ControllerBase
                     c.CustomerName,
                     Price = price,
                     Tax = isEbay ? 0m : tax,
+                    CorrectTax = saleCorrectTax,
                     IsExempt = isExempt,
                     IsEbay = isEbay,
                     BeforeTax = pretax,
@@ -272,6 +280,7 @@ public class ReportsController : ControllerBase
                 ExemptSales = MoneyMath.Round2(exemptSales),
                 TotalBeforeTax = MoneyMath.Round2(totalBeforeTax),
                 TaxDue = MoneyMath.Round2(taxDue),
+                CorrectTax = MoneyMath.Round2(correctTax),
                 PartsCost = MoneyMath.Round2(partsCost),
                 Wages = wagesMonth,
                 Profit = MoneyMath.Round2(grossProfit - wagesMonth),
@@ -287,6 +296,7 @@ public class ReportsController : ControllerBase
             ExemptSales = MoneyMath.Round2(months.Sum(m => m.ExemptSales)),
             TotalBeforeTax = MoneyMath.Round2(months.Sum(m => m.TotalBeforeTax)),
             TaxDue = MoneyMath.Round2(months.Sum(m => m.TaxDue)),
+            CorrectTax = MoneyMath.Round2(months.Sum(m => m.CorrectTax)),
             PartsCost = MoneyMath.Round2(months.Sum(m => m.PartsCost)),
             Wages = MoneyMath.Round2(months.Sum(m => m.Wages)),
             Profit = MoneyMath.Round2(months.Sum(m => m.Profit))
