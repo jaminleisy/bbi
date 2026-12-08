@@ -18,6 +18,7 @@ public record SetComputerPriceRequest(decimal? Price);
 public class AddPaymentRequest
 {
     public decimal Amount { get; set; }
+    /// <summary>Ignored. Sales tax is stored on the computer, not the payment.</summary>
     public decimal? Tax { get; set; }
     public decimal? Fee { get; set; }
     public string? Method { get; set; }
@@ -625,7 +626,7 @@ public class ComputersController : ControllerBase
         {
             ComputerId = id,
             Amount = MoneyMath.Round2(request.Amount),
-            Tax = request.Tax is null ? null : MoneyMath.Round2(request.Tax.Value),
+            Tax = null,
             Fee = request.Fee is null ? null : MoneyMath.Round2(request.Fee.Value),
             Method = request.Method,
             Date = request.Date,
@@ -634,25 +635,21 @@ public class ComputersController : ControllerBase
         };
         // Add via the navigation only. Also calling _db.Payments.Add causes EF
         // relationship fixup to insert the same instance twice into Payments,
-        // which double-counted Amount/Tax when rolling up a payoff.
+        // which double-counted Amount when recording a payoff.
         computer.Payments.Add(payment);
 
-        // Price is tax-inclusive (Payment.Amount is likewise the full customer
-        // payment); Tax on Computer/Payment is the tax portion, not an add-on.
+        // Payments are portions of the tax-inclusive price. Sales tax stays on
+        // the computer and is not split across payments.
         var netPaid = computer.Payments.Sum(p => p.Type == "refund" ? -p.Amount : p.Amount);
         var totalDue = computer.Price ?? 0;
         var fullyPaid = totalDue > 0 && netPaid >= totalDue;
 
-        // Only roll payment tax up to the computer once it's fully paid.
-        // Partial payments leave Computer.Tax unchanged (e.g. estimated tax).
-        // Use tax-of-total (not Σ rounded per-payment taxes) so pretax + tax
-        // equals the money collected without a phantom penny.
         var isEbaySale = ComputerStatus.IsEbaySold(computer.Status)
             || string.Equals(request.Method, "eBay", StringComparison.OrdinalIgnoreCase);
 
-        // eBay remits sales tax, so eBay payoffs never roll tax onto the computer.
-        if (fullyPaid)
-            computer.Tax = isEbaySale ? 0 : RollupTaxWhenFullyPaid(computer.Payments, netPaid);
+        // eBay remits sales tax, so a completed eBay sale has no tax on the computer.
+        if (fullyPaid && isEbaySale)
+            computer.Tax = 0;
 
         if (!ComputerStatus.IsSold(computer.Status) && fullyPaid)
         {
@@ -680,37 +677,8 @@ public class ComputersController : ControllerBase
         computer.Payments.Remove(payment);
         _db.Payments.Remove(payment);
 
-        // Keep Computer.Tax in sync with payments only while still fully paid.
-        var netPaid = computer.Payments.Sum(p => p.Type == "refund" ? -p.Amount : p.Amount);
-        var totalDue = computer.Price ?? 0;
-        if (totalDue > 0 && netPaid >= totalDue)
-            computer.Tax = RollupTaxWhenFullyPaid(computer.Payments, netPaid);
-
         await _db.SaveChangesAsync();
         return NoContent();
-    }
-
-    /// <summary>Net tax portion from payments (refund tax subtracts).</summary>
-    private static decimal? SumPaymentTax(IEnumerable<Payment> payments)
-    {
-        var total = payments.Sum(p =>
-        {
-            var tax = p.Tax ?? 0;
-            return p.Type == "refund" ? -tax : tax;
-        });
-        return total == 0 && !payments.Any(p => p.Tax != null) ? null : total;
-    }
-
-    /// <summary>
-    /// When fully paid: keep exempt (null/0) if no payment carried tax; otherwise
-    /// Knoxville tax of the net collected total so cents match the inclusive amount.
-    /// </summary>
-    private static decimal? RollupTaxWhenFullyPaid(IEnumerable<Payment> payments, decimal netPaid)
-    {
-        var summed = SumPaymentTax(payments);
-        if (summed is null || summed == 0)
-            return summed;
-        return MoneyMath.KnoxvilleTaxFromInclusiveAmount(netPaid);
     }
 
     [HttpPost("{id:int}/status")]

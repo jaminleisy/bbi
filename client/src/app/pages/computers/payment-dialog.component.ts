@@ -8,7 +8,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { Computer, Payment, PAYMENT_METHODS, PAYMENT_TYPES, isEbaySold } from '../../models';
-import { taxFromInclusiveAmount } from '../../tax';
 import { computerDisplayName } from '../../part-display';
 
 /** Dialog close payload: payment fields plus optional computer customer fields. */
@@ -37,15 +36,10 @@ export type PaymentDialogResult = Partial<Payment> & {
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>Amount (tax-inclusive)</mat-label>
-          <input matInput type="number" [(ngModel)]="model.amount" (ngModelChange)="onAmountChange($event)" required>
+          <mat-label>Amount</mat-label>
+          <input matInput type="number" [(ngModel)]="model.amount" required>
           <span matTextPrefix>$&nbsp;</span>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Tax</mat-label>
-          <input matInput type="number" [(ngModel)]="model.tax" (ngModelChange)="onTaxChange()">
-          <span matTextPrefix>$&nbsp;</span>
+          <mat-hint>Counts toward the price, which includes sales tax</mat-hint>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
@@ -56,7 +50,7 @@ export type PaymentDialogResult = Partial<Payment> & {
 
         <mat-form-field appearance="outline">
           <mat-label>Method</mat-label>
-          <mat-select [(ngModel)]="model.method" (selectionChange)="onMethodChange($event.value)">
+          <mat-select [(ngModel)]="model.method">
             @for (m of methods; track m) {
               <mat-option [value]="m">{{ m }}</mat-option>
             }
@@ -134,8 +128,6 @@ export class PaymentDialogComponent {
   methods = PAYMENT_METHODS;
   model: Partial<Payment> = { type: 'payment', date: new Date().toISOString() };
   remaining: number | null = null;
-  /** Once the user edits Tax, stop auto-updating it from Amount. */
-  private taxEdited = false;
 
   /** Shown only when the computer has no customer info yet. */
   needsCustomerInfo = false;
@@ -166,27 +158,6 @@ export class PaymentDialogComponent {
 
   get isEbayPayment(): boolean {
     return this.model.method === 'eBay' || isEbaySold(this.data.computer.status);
-  }
-
-  onMethodChange(method: string | null): void {
-    if (method === 'eBay') {
-      this.model.tax = 0;
-      this.taxEdited = true;
-    }
-  }
-
-  onAmountChange(amount: number | string | null): void {
-    if (this.isEbayPayment) {
-      this.model.tax = 0;
-      return;
-    }
-    if (!this.taxEdited) {
-      this.model.tax = taxFromInclusiveAmount(amount);
-    }
-  }
-
-  onTaxChange(): void {
-    this.taxEdited = true;
   }
 
   save(): void {

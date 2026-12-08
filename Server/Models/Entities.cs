@@ -358,7 +358,10 @@ public class Payment
     [Column(TypeName = "decimal(10,2)")]
     public decimal Amount { get; set; }
 
-    /// <summary>Tax portion included in <see cref="Amount"/> (not added on top).</summary>
+    /// <summary>
+    /// Unused for new payments. Sales tax is stored on the computer.
+    /// Older rows may still have a value from before that change.
+    /// </summary>
     [Column(TypeName = "decimal(10,2)")]
     public decimal? Tax { get; set; }
 

@@ -477,7 +477,7 @@ const EXCLUDED_FROM_ALL = new Set(['Traded', 'Personal']);
                   </div>
                   @if (c.payments.length) {
                     <table class="inner-table">
-                      <tr><th>Type</th><th>Amount</th><th>Tax</th><th>Fee</th><th>Method</th><th>Date</th><th></th></tr>
+                      <tr><th>Type</th><th>Amount</th><th>Fee</th><th>Method</th><th>Date</th><th></th></tr>
                       @for (pay of c.payments; track pay.id) {
                         <tr>
                           <td>{{ pay.type }}</td>
@@ -491,7 +491,6 @@ const EXCLUDED_FROM_ALL = new Set(['Traded', 'Personal']);
                               {{ pay.amount | currency }}
                             }
                           </td>
-                          <td>{{ pay.tax != null ? (pay.tax | currency) : '—' }}</td>
                           <td>{{ pay.fee != null ? (pay.fee | currency) : '—' }}</td>
                           <td>{{ pay.method }}</td>
                           <td>{{ pay.date | date:'shortDate' }}</td>
